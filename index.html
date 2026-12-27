@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Talmudic Ilanot</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive,noimageindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' blob: data: 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta property="og:title" content="Talmudic Ilanot">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<style>
+@font-face{font-family:Newsreader;src:url(fonts/Newsreader-Regular.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:Newsreader;src:url(fonts/Newsreader-Medium.ttf);font-weight:500;font-display:swap}
+@font-face{font-family:Newsreader;src:url(fonts/Newsreader-Italic.ttf);font-weight:400;font-style:italic;font-display:swap}
+:root{color-scheme:dark;--ground:#0b2016;--ink:#f6f1e2;--soft:#bccab4;--gold:#e2bd5c;--side:max(20px,3vw)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;min-height:100svh;display:grid;align-content:center;background:var(--ground);color:var(--ink);font:400 18px/1.4 Newsreader,Georgia,serif;overflow-x:clip}
+p,h1,h2{margin:0;font-weight:400}button,input{font:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.gold{min-height:48px;padding:8px 22px;border:1px solid var(--gold);border-radius:6px;background:none;color:var(--gold);font-weight:500;cursor:pointer}.gold:hover{background:#e2bd5c1f}
+#lock{width:min(100% - 2*var(--side),560px);margin:auto;padding:40px 0 12vh}
+#lock svg{display:block;width:34px;fill:none;stroke:var(--gold);stroke-width:1.6;margin-bottom:26px}
+#lock h1{font-size:clamp(27px,4.4vw,36px);line-height:1.2;text-wrap:balance}
+#lock p{color:var(--soft);margin:14px 0 26px;text-wrap:pretty}
+#lock form{display:flex;flex-wrap:wrap;gap:12px}
+#lock input{flex:1 1 260px;min-height:48px;padding:8px 14px;border:1px solid #4c6a55;border-radius:6px;background:#0f281b;color:var(--ink)}
+</style>
+</head>
+<body>
+<main id="lock" hidden>
+<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10.5" rx="2"/><path d="M7.5 10.5V7.4a4.5 4.5 0 0 1 9 0v3.1"/></svg>
+<h1>This page opens with the link you received.</h1>
+<p id="why" role="status">If your mail program cut the link, paste the whole link here.</p>
+<form><input id="code" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="The link you received"><button class="gold">Open</button></form>
+</main>
+<main id="show" hidden></main>
+<noscript>This page needs JavaScript.</noscript>
+<script>
+{
+const BOX = 'd/6469f544e8b0.bin', LENGTH = 22;
+const $ = (s) => document.querySelector(s), S = globalThis.crypto && crypto.subtle, bytes = (s) => new TextEncoder().encode(s);
+// The link carries the key after its "#". A browser never sends that part to any server.
+const codeOf = (s) => String(s || '').split('#').pop().replace(/[^1-9A-HJ-NP-Za-km-z]/g, '');
+const keyFor = async (code, use) => new Uint8Array(await S.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: bytes(use) }, await S.importKey('raw', bytes(code), 'HKDF', false, ['deriveBits']), 256));
+const locked = (why) => { $('#show').hidden = true; $('#lock').hidden = false; if (why) $('#why').textContent = why; };
+let opened = '';
+const open = async (code) => {
+  if (code && code === opened) return;
+  if (!code) return locked();
+  if (!S) return locked('This browser cannot open the page. Please try another one.');
+  let box, all;
+  try { const r = await fetch(BOX); if (!r.ok) throw new Error(r.status); box = await r.arrayBuffer(); } catch { return locked('The page could not be loaded. Please try again.'); }
+  try {
+    if (code.length !== LENGTH) throw 0;
+    const key = await S.importKey('raw', await keyFor(code, 'page'), 'AES-GCM', false, ['decrypt']);
+    all = JSON.parse(new TextDecoder().decode(await S.decrypt({ name: 'AES-GCM', iv: box.slice(0, 12) }, key, box.slice(12))));
+  } catch { return locked('This link is not complete, or it is no longer valid. Please paste the whole link you received.'); }
+  opened = code; document.title = all.title; $('#lock').hidden = true;
+  globalThis.inside = { ...all, key: await keyFor(code, 'file') };
+  const page = $('#show'); page.innerHTML = all.html; page.hidden = false;
+  for (const old of page.querySelectorAll('script')) { const s = document.createElement('script'); s.textContent = old.textContent; old.replaceWith(s); }
+};
+$('#lock form').addEventListener('submit', (e) => { e.preventDefault(); const c = codeOf($('#code').value); if (!c) return $('#code').focus(); if (location.hash.slice(1) === c) open(c); else location.hash = c; });
+addEventListener('hashchange', () => { const c = codeOf(location.hash); if (opened && c !== opened) location.reload(); else open(c); });
+open(codeOf(location.hash));
+}
+</script>
+</body>
+</html>
